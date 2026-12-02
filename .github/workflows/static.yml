@@ -1,0 +1,44 @@
+name: Publish Yixi Daguanyuan
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract website
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          archives = list(pathlib.Path(".").glob("*.zip"))
+          assert len(archives) == 1
+          with zipfile.ZipFile(archives[0]) as z:
+              for name in z.namelist():
+                  prefix = "yixi-daguanyuan/dist/"
+                  if name.startswith(prefix) and not name.endswith("/"):
+                      rel = pathlib.PurePosixPath(name[len(prefix):])
+                      assert ".." not in rel.parts and not rel.is_absolute()
+                      dest = pathlib.Path("_site").joinpath(*rel.parts)
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(name))
+          assert pathlib.Path("_site/index.html").is_file()
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
